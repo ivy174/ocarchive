@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>OC档案馆 · 全功能修复版</title>
+    <style>
+        :root {
+            --bg: #f7f3ec; --bg-paper: #faf8f4; --text: #2b2b2b; --text-secondary: #5c5c5c;
+            --text-muted: #8a8a8a; --border: #c9c4b8; --border-light: #ddd8ce; --border-strong: #9a9386;
+            --accent: #7a3b2e; --accent-hover: #5c2319; --accent-light: #f0e6e0; --input-bg: #fdfcf9;
+            --font-serif: 'Georgia', 'Noto Serif SC', 'STSong', '宋体', serif;
+            --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            --font-mono: 'SF Mono', 'Consolas', monospace;
+            --reading-width: 720px; --nav-width: 250px; --line-height: 1.85;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html { font-size:15px; -webkit-tap-highlight-color: transparent; }
+        body { font-family:var(--font-serif); background:var(--bg); color:var(--text); line-height:var(--line-height); display:flex; flex-direction:column; min-height:100vh; }
+        .archive-header { background:var(--bg-paper); border-bottom:2px solid var(--border-strong); padding:14px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+        .archive-name { font-size:1.1rem; font-weight:700; letter-spacing:0.1em; }
+        .btn { font-family:var(--font-sans); font-size:0.8rem; padding:7px 16px; border:1px solid var(--border); background:var(--bg-paper); cursor:pointer; transition:0.15s; text-transform:uppercase; font-weight:500; border-radius:0; white-space:nowrap; }
+        .btn:hover { background:#eee9df; border-color:var(--border-strong); }
+        .btn.accent { border-color:var(--accent); color:var(--accent); font-weight:600; }
+        .btn.accent:hover { background:var(--accent-light); }
+        .btn.danger { border-color:#b55a5a; color:#b55a5a; }
+        .btn.small { padding:4px 10px; font-size:0.7rem; }
+        .main-layout { display:flex; flex:1; min-height:0; }
+        .sidebar { width:var(--nav-width); background:var(--bg-paper); border-right:1px solid var(--border); padding:20px 0; font-family:var(--font-sans); overflow-y:auto; }
+        .sidebar .nav-item { display:block; width:100%; text-align:left; padding:8px 20px; font-size:0.8rem; border:none; background:transparent; cursor:pointer; border-left:3px solid transparent; color:var(--text); line-height:1.4; }
+        .sidebar .nav-item:hover { background:#f2efe8; }
+        .sidebar .nav-item.active { background:#ede8dd; border-left-color:var(--accent); font-weight:600; }
+        .content-area { flex:1; padding:40px 48px; overflow-y:auto; background:var(--bg); display:flex; justify-content:center; }
+        .content-inner { width:100%; max-width:var(--reading-width); }
+        .archive-list { list-style:none; border-top:1px solid var(--border); }
+        .archive-list li { border-bottom:1px solid var(--border-light); padding:14px 8px; cursor:pointer; display:flex; align-items:center; gap:14px; }
+        .archive-list li:hover { background:rgba(0,0,0,0.02); }
+        .list-avatar { width:38px; height:38px; background:#e8e3d8; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid var(--border-light); flex-shrink:0; }
+        .list-avatar img { width:100%; height:100%; object-fit:cover; }
+        .detail-header { margin-bottom:28px; padding-bottom:20px; border-bottom:2px solid var(--border-strong); }
+        .breadcrumb { font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:10px; }
+        .breadcrumb span { cursor:pointer; color:var(--link); }
+        .detail-title { font-size:1.5rem; font-weight:700; }
+        .block-label { font-size:0.65rem; text-transform:uppercase; letter-spacing:0.12em; color:var(--text-muted); margin-bottom:8px; font-weight:600; border-bottom:1px solid var(--border-light); padding-bottom:4px; }
+        .block-content { font-size:0.9rem; line-height:1.85; white-space:pre-wrap; padding:4px 0; }
+        .block-content.empty { color:var(--text-muted); font-style:italic; }
+        .tree-toggle { cursor:pointer; user-select:none; margin-right:6px; }
+        .tree-content { display:block; } .tree-content.collapsed { display:none; }
+        .collapsible-header { display:flex; align-items:center; gap:6px; cursor:pointer; }
+        .form-group { margin-bottom:18px; }
+        .form-group label { display:block; font-family:var(--font-sans); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-secondary); margin-bottom:5px; }
+        .form-group input[type="text"], .form-group textarea, .form-group select { width:100%; padding:10px 12px; border:1px solid var(--border); background:var(--input-bg); font-family:var(--font-serif); font-size:0.9rem; border-radius:0; }
+        .form-group textarea { min-height:90px; resize:vertical; }
+        .costume-entry, .relation-entry { display:flex; gap:16px; padding:12px 0; border-bottom:1px dotted var(--border-light); align-items:center; }
+        .costume-thumb { width:72px; height:72px; background:#e8e3d8; border:1px solid var(--border); overflow:hidden; cursor:pointer; }
+        .costume-thumb img { width:100%; height:100%; object-fit:cover; }
+        .relation-graph-container { background:#fdfcf9; border:1px solid var(--border); padding:20px; margin:16px 0; display:flex; justify-content:center; min-height:320px; overflow-x:auto; }
+        .tag { display:inline-block; background:var(--accent-light); border:1px solid var(--accent); color:var(--accent); padding:2px 8px; margin-right:6px; cursor:pointer; font-family:var(--font-sans); font-size:0.75rem; }
+        .modal-overlay { position:fixed; inset:0; background:rgba(30,28,24,0.55); z-index:1000; display:flex; align-items:center; justify-content:center; }
+        .modal-dialog { background:var(--bg-paper); border:2px solid var(--border-strong); padding:28px 32px; max-width:520px; max-height:80vh; overflow-y:auto; }
+        .toast { position:fixed; bottom:28px; right:28px; background:#2b2b2b; color:#f7f3ec; padding:10px 18px; z-index:2000; opacity:0; transition:0.25s; pointer-events:none; }
+        .toast.show { opacity:1; }
+        .section-node { transition: background 0.15s; } .section-node.drag-over { background: rgba(0,0,0,0.05); outline: 2px dashed var(--accent); }
+        .section-node.drag-over-before { border-top: 3px solid var(--accent); } .section-node.drag-over-after { border-bottom: 3px solid var(--accent); }
+        [draggable="true"] { cursor: grab; }
+        .world-child-node { transition: background 0.15s; } .world-child-node.drag-over { background: rgba(0,0,0,0.05); outline: 2px dashed var(--accent); }
+        .world-child-node.drag-over-before { border-top: 3px solid var(--accent); } .world-child-node.drag-over-after { border-bottom: 3px solid var(--accent); }
+        @media (max-width:860px) { .sidebar { width:160px; } .content-area { padding:24px 20px; } }
+        @media (max-width:600px) { .main-layout { flex-direction:column; } .sidebar { width:100%; max-height:45vh; overflow-y:auto; border-right:none; } .content-area { padding:16px 12px; } }
+    </style>
+</head>
+<body>
+<header class="archive-header" id="archiveHeader">
+    <div class="title-area"><span class="archive-name">OC · 档案库</span><span class="archive-sub">Original Character Archive</span></div>
+    <div class="header-actions">
+        <button class="btn small" onclick="exportData()">📤 导出</button>
+        <button class="btn small" onclick="document.getElementById('importFileInput').click()">📥 导入</button>
+        <input type="file" id="importFileInput" accept=".json,.html,.htm" style="display:none" onchange="importData(event)">
+        <button class="btn small" onclick="switchView('settings')">⚙ 设置</button>
+    </div>
+</header>
+<div class="main-layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main class="content-area" id="contentArea"><div class="content-inner" id="contentInner"></div></main>
+</div>
+<div id="modalContainer"></div><div class="toast" id="toast"></div>
+
+<script>
+(function() {
+const STORAGE_KEY = 'oc_archive_final_fix';
+let appData = {
+    characters: [], relations: [], worldEntries: [], customSections: [], documents: [],
+    trash: [], templates: { characters: [], world: [] }, globalTags: [],
+    settings: { archiveName:'OC · 档案库', archiveSub:'Original Character Archive', navLabels: { home:'📋 档案库首页', characters:'👤 人物档案', world:'🌐 世界观档案', documents:'📄 作品文献', trash:'🗑️ 回收站' }, enableRelationGraph: false },
+    worldTypeOptions: ['country','organization','location','concept','other']
+};
+let currentView = 'home', currentCharId, currentWorldId, currentSectionId, currentEntryId, currentDocId;
+let dirtyFlag = false, pendingSave = null;
+let selectedItems = new Set();
+
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
+function loadData() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) {
+        try {
+            const parsed = JSON.parse(raw);
+            appData = { ...appData, ...parsed };
+            if(parsed.worldSettings?.countries) appData.worldEntries = parsed.worldSettings.countries.map(c=>({...c, type:'country', sections:[], children:[]}));
+            appData.characters.forEach(c => { if(!c.sections) c.sections = []; if(!c.history) c.history = []; if(!c.tags) c.tags = []; });
+            appData.worldEntries.forEach(w => { if(!w.sections) w.sections = []; if(!w.history) w.history = []; });
+            appData.documents.forEach(d => { if(!d.history) d.history = []; });
+            appData.customSections.forEach(s => s.entries = s.entries.map(e => ({...e, children: e.children||[]})));
+            if(!appData.globalTags) appData.globalTags = [];
+            if(!appData.trash) appData.trash = [];
+            if(!appData.templates) appData.templates = { characters: [], world: [] };
+            if(!appData.settings.enableRelationGraph) appData.settings.enableRelationGraph = false;
+            if(!appData.settings.navLabels) appData.settings.navLabels = { home:'📋 档案库首页', characters:'👤 人物档案', world:'🌐 世界观档案', documents:'📄 作品文献', trash:'🗑️ 回收站' };
+        } catch(e) { console.error(e); }
+    }
+}
+function generateId() { return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._timeout); t._timeout=setTimeout(()=>t.classList.remove('show'),2000); }
+function showConfirm(title,msg,onConfirm,onCancel) {
+    const container=document.getElementById('modalContainer'); const overlay=document.createElement('div'); overlay.className='modal-overlay';
+    overlay.innerHTML=`<div class="modal-dialog"><h3>${title}</h3><p>${msg}</p><div class="modal-actions"><button class="btn" id="modalCancel">取消</button><button class="btn accent" id="modalConfirm">确认</button></div></div>`;
+    container.appendChild(overlay); const close=()=>{ overlay.remove(); };
+    overlay.querySelector('#modalCancel').onclick=()=>{ close(); if(onCancel)onCancel(); };
+    overlay.querySelector('#modalConfirm').onclick=()=>{ close(); if(onConfirm)onConfirm(); };
+}
+function showCustomModal(html) { const container=document.getElementById('modalContainer'); const overlay=document.createElement('div'); overlay.className='modal-overlay'; overlay.innerHTML = `<div class="modal-dialog">${html}</div>`; container.appendChild(overlay); return overlay; }
+function escapeHTML(s) { const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+
+function switchView(view, params) {
+    if(dirtyFlag && view!==currentView) {
+        showConfirm('保存确认','是否保存当前编辑？', ()=>{ if(pendingSave) pendingSave(); dirtyFlag=false; pendingSave=null; doSwitch(view,params); }, ()=>{ dirtyFlag=false; pendingSave=null; doSwitch(view,params); });
+    } else doSwitch(view,params);
+}
+function doSwitch(view, params) {
+    currentView=view; currentCharId=params?.charId; currentWorldId=params?.worldId; currentSectionId=params?.sectionId; currentEntryId=params?.entryId; currentDocId=params?.docId;
+    dirtyFlag=false; pendingSave=null;
+    renderSidebar(); renderContent();
+}
+function renderSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const labels = appData.settings.navLabels;
+    let html = `<div class="nav-section-label">档案目录</div>
+        <button class="nav-item${currentView==='home'?' active':''}" onclick="switchView('home')">${labels.home}</button>
+        <button class="nav-item${currentView==='characters'?' active':''}" onclick="switchView('characters')">${labels.characters}</button>
+        <button class="nav-item${currentView==='world'?' active':''}" onclick="switchView('world')">${labels.world}</button>
+        <button class="nav-item${currentView==='documents'?' active':''}" onclick="switchView('documents')">${labels.documents}</button>
+        <button class="nav-item${currentView==='trash'?' active':''}" onclick="switchView('trash')">${labels.trash} (${appData.trash.length})</button>
+        <hr class="nav-separator"><div class="nav-section-label">自定义档案柜</div>`;
+    appData.customSections.forEach(s => {
+        html += `<div class="nav-item${currentView==='customSection'&&currentSectionId===s.id?' active':''}" onclick="switchView('customSection',{sectionId:'${s.id}'})">📁 ${escapeHTML(s.name)}</div>`;
+    });
+    html += `<button class="nav-item" style="color:var(--text-muted);" onclick="addCustomSection()">+ 添加档案柜</button>
+        <hr class="nav-separator"><button class="nav-item${currentView==='settings'?' active':''}" onclick="switchView('settings')">⚙ 档案馆设置</button>`;
+    sidebar.innerHTML = html;
+}
+
+function renderContent() {
+    const inner = document.getElementById('contentInner');
+    switch(currentView) {
+        case 'home': inner.innerHTML=renderHome(); break;
+        case 'characters': inner.innerHTML=renderCharList(); break;
+        case 'characterDetail': inner.innerHTML=renderCharDetail(currentCharId); break;
+        case 'characterEdit': inner.innerHTML=renderCharEdit(currentCharId); break;
+        case 'world': inner.innerHTML=renderWorldList(); break;
+        case 'worldDetail': inner.innerHTML=renderWorldDetail(currentWorldId); break;
+        case 'worldEdit': inner.innerHTML=renderWorldEdit(currentWorldId); break;
+        case 'customSection': inner.innerHTML=renderCustomSection(currentSectionId); break;
+        case 'customEntryDetail': inner.innerHTML=renderCustomEntryDetail(currentSectionId,currentEntryId); break;
+        case 'customEntryEdit': inner.innerHTML=renderCustomEntryEdit(currentSectionId,currentEntryId); break;
+        case 'documents': inner.innerHTML=renderDocList(); break;
+        case 'documentDetail': inner.innerHTML=renderDocDetail(currentDocId); break;
+        case 'documentEdit': inner.innerHTML=renderDocEdit(currentDocId); break;
+        case 'settings': inner.innerHTML=renderSettings(); break;
+        case 'trash': inner.innerHTML=renderTrash(); break;
+    }
+    if(currentView==='characterEdit'&&currentCharId){ const c=appData.characters.find(c=>c.id===currentCharId); if(c)populateSectionEditor(c.sections,'sectionEditorRoot'); }
+    if(currentView==='worldEdit'&&currentWorldId){ const w=findWorldEntryById(currentWorldId); if(w){ populateSectionEditor(w.sections,'worldSectionEditorRoot'); renderEditableWorldTreeToDOM(w.children, currentWorldId); bindWorldTreeDrag(); } }
+}
+
+function parseRefs(text) { if(!text)return''; let h=escapeHTML(text); h=h.replace(/@([\u4e00-\u9fa5\w]+)/g,(m,n)=>{const c=appData.characters.find(c=>c.name===n);return c?`<span class="tag" onclick="switchView('characterDetail',{charId:'${c.id}'})">${m}</span>`:m;}); h=h.replace(/#([\u4e00-\u9fa5\w]+)/g,(m,n)=>{const w=findWorldEntryByName(n);return w?`<span class="tag" onclick="switchView('worldDetail',{worldId:'${w.id}'})">${m}</span>`:m;}); return h; }
+function findWorldEntryByName(name,entries=appData.worldEntries){ for(let e of entries){ if(e.name===name)return e; if(e.children){const f=findWorldEntryByName(name,e.children);if(f)return f;} } return null; }
+function findWorldEntryById(id,entries=appData.worldEntries){ for(let e of entries){ if(e.id===id)return e; if(e.children){const f=findWorldEntryById(id,e.children);if(f)return f;} } return null; }
+
+function renderSections(sections){ if(!sections?.length)return''; return sections.map(sec=>`<div class="detail-block"><div class="collapsible-header" onclick="toggleTree(this)"><span class="tree-toggle">▼</span> <strong>${escapeHTML(sec.title)}</strong></div><div class="tree-content">${sec.images?sec.images.map(i=>`<img src="${i}" style="max-width:200px;margin-right:4px;">`).join(''):''}${sec.videoUrl?`<video src="${sec.videoUrl}" controls></video>`:''}${sec.audioUrl?`<audio src="${sec.audioUrl}" controls></audio>`:''}${parseRefs(sec.content)}${renderSections(sec.children)}</div></div>`).join(''); }
+window.toggleTree=function(el){const c=el.nextElementSibling;if(c)c.classList.toggle('collapsed');const t=el.querySelector('.tree-toggle');if(t)t.textContent=c.classList.contains('collapsed')?'▶':'▼';};
+
+function renderHome(){ return`<div class="detail-header"><div class="breadcrumb">档案库首页</div><div class="detail-title">馆藏总目</div></div><div style="display:flex;gap:8px;margin-bottom:20px;"><input id="globalSearch" placeholder="检索全库…" style="flex:1;padding:10px;border:1px solid var(--border);"><button class="btn" onclick="performSearch()">检索</button></div><div id="searchResults"></div>`; }
+window.performSearch=function(){ const q=document.getElementById('globalSearch')?.value.trim().toLowerCase();if(!q)return;let r=[];appData.characters.forEach(c=>{if((c.name+(c.sections||[]).map(s=>s.title+' '+s.content).join(' ')).toLowerCase().includes(q))r.push({t:'人物',n:c.name,act:()=>switchView('characterDetail',{charId:c.id})});});appData.worldEntries.forEach(w=>{if((w.name+(w.sections||[]).map(s=>s.title+' '+s.content).join(' ')).toLowerCase().includes(q))r.push({t:'世界观',n:w.name,act:()=>switchView('worldDetail',{worldId:w.id})});});appData.documents.forEach(d=>{if((d.title+d.description).toLowerCase().includes(q))r.push({t:'文献',n:d.title,act:()=>switchView('documentDetail',{docId:d.id})});});document.getElementById('searchResults').innerHTML=r.length?`<p>找到${r.length}条</p><ul class="archive-list">${r.map(i=>`<li onclick="(${i.act.toString()})()"><span>[${i.t}]</span> ${escapeHTML(i.n)}</li>`).join('')}</ul>`:'<p>无结果</p>'; };
+
+function renderCharList(){ return`<div class="detail-header"><div class="breadcrumb">人物档案</div><div class="detail-title">人物目录</div></div><button class="btn accent" onclick="addCharacter()">+ 新建人物</button><button class="btn small" onclick="batchDelete('characters')">批量删除</button><button class="btn small" onclick="batchAddTag('characters')">批量加标签</button><ul class="archive-list">${appData.characters.map(c=>`<li><input type="checkbox" onchange="toggleSelect('${c.id}',this.checked)"><span class="list-avatar" onclick="switchView('characterDetail',{charId:'${c.id}'})">${c.avatar?`<img src="${c.avatar}">`:'👤'}</span><span onclick="switchView('characterDetail',{charId:'${c.id}'})">${escapeHTML(c.name)}</span></li>`).join('')||'<li class="empty-hint">暂无</li>'}</ul>`; }
+window.addCharacter=()=>{const c={id:generateId(),name:'',avatar:'',sections:[],costumes:[],tags:[],history:[]};appData.characters.push(c);saveData();switchView('characterEdit',{charId:c.id});};
+function renderCharDetail(charId){ const c=appData.characters.find(c=>c.id===charId);if(!c)return'<p>档案不存在</p>'; const rels=appData.settings.enableRelationGraph?appData.relations.filter(r=>r.from===charId||r.to===charId):[]; const refDocs=appData.documents.filter(d=>(d.tags||[]).includes(charId)); return`<div class="detail-header"><div class="breadcrumb"><span onclick="switchView('characters')">人物</span> / ${escapeHTML(c.name)}</div><div class="detail-title">${escapeHTML(c.name)}</div></div><div style="display:flex;gap:20px;margin-bottom:20px;"><div style="width:80px;height:80px;border:1px solid var(--border);">${c.avatar?`<img src="${c.avatar}" style="width:100%;height:100%;object-fit:cover;">`:'👤'}</div></div>${renderSections(c.sections)}<div class="detail-block"><div class="block-label">服设 (${c.costumes.length})</div>${c.costumes.map(cos=>`<div class="costume-entry"><div class="costume-thumb" onclick="viewImage('${cos.image}')">${cos.image?`<img src="${cos.image}">`:'📷'}</div><div><strong>${escapeHTML(cos.name)}</strong><br><small>${escapeHTML(cos.usage)}</small></div></div>`).join('')||'<span class="block-content empty">无</span>'}</div>${appData.settings.enableRelationGraph?`<div class="detail-block"><div class="block-label">关系网</div>${renderRelationGraph(charId,rels)}</div>`:''}${refDocs.length?`<div class="detail-block"><div class="block-label">被文献引用</div>${refDocs.map(d=>`<span class="tag" onclick="switchView('documentDetail',{docId:'${d.id}'})">${escapeHTML(d.title)}</span>`).join('')}</div>`:''}<button class="btn accent" onclick="switchView('characterEdit',{charId:'${charId}'})">编辑档案</button> <button class="btn danger" onclick="deleteCharacter('${charId}')">删除</button><button class="btn small" onclick="showHistory('characters','${charId}')">版本历史</button>`; }
+window.deleteCharacter=(id)=>{showConfirm('删除','确定删除此人物？',()=>{const i=appData.characters.findIndex(c=>c.id===id);if(i>-1){const[r]=appData.characters.splice(i,1);appData.trash.push({collection:'characters',data:r,type:'人物'});appData.relations=appData.relations.filter(r=>r.from!==id&&r.to!==id);saveData();switchView('characters');}});};
+function renderRelationGraph(charId,rels){ if(!rels.length)return'<div class="relation-graph-container"><span class="block-content empty">暂无关系</span></div>'; const names={};appData.characters.forEach(c=>names[c.id]=c.name); const related=[...new Set(rels.map(r=>r.from===charId?r.to:r.from))]; const w=Math.max(500,related.length*140),h=Math.max(350,related.length*80),cx=w/2,cy=h/2,r=Math.min(w,h)/2-80; let svg=`<rect x="${cx-50}" y="${cy-20}" width="100" height="40" fill="#faf8f4" stroke="#7a3b2e" stroke-width="2" rx="4"/><text x="${cx}" y="${cy}" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2b2b">${escapeHTML(names[charId])}</text>`; related.forEach((rid,i)=>{ const angle=2*Math.PI*i/related.length-Math.PI/2; const nx=cx+r*Math.cos(angle),ny=cy+r*Math.sin(angle); svg+=`<rect x="${nx-42}" y="${ny-18}" width="84" height="36" fill="#fdfcf9" stroke="#9a9386" stroke-width="1.5" rx="3" onclick="switchView('characterDetail',{charId:'${rid}'})" style="cursor:pointer;"/><text x="${nx}" y="${ny}" text-anchor="middle" font-size="11" fill="#2b2b2b">${escapeHTML(names[rid]||'?')}</text>`; const dx=nx-cx,dy=ny-cy,dist=Math.sqrt(dx*dx+dy*dy),ux=dx/dist,uy=dy/dist; const px=-uy,py=ux; const sx=cx+ux*26,sy=cy+uy*20; const ex=nx-ux*21,ey=ny-uy*18; svg+=`<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#5c5c5c" stroke-width="1.5"/>`; svg+=`<polygon points="${ex},${ey} ${ex-ux*8+px*4},${ey-uy*8+py*4} ${ex-ux*8-px*4},${ey-uy*8-py*4}" fill="#5c5c5c"/>`; const mx=(sx+ex)/2,my=(sy+ey)/2; const lx=mx+px*22,ly=my+py*22; const rf=rels.filter(r=>(r.from===charId&&r.to===rid)||(r.from===rid&&r.to===charId)); const rl=rf.map(r=>r.type).join('/'); svg+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#7a3b2e" font-weight="500">${escapeHTML(rl)}</text>`; }); return`<div class="relation-graph-container"><svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${svg}</svg></div>`; }
+
+function renderCharEdit(charId){ const c=appData.characters.find(c=>c.id===charId);if(!c)return''; const rels=appData.relations.filter(r=>r.from===charId||r.to===charId); const others=appData.characters.filter(ch=>ch.id!==charId); const oo=others.map(ch=>`<option value="${ch.id}">${escapeHTML(ch.name)}</option>`).join(''); return`<div class="detail-header"><div class="breadcrumb">编辑人物</div><div class="detail-title">${escapeHTML(c.name||'新建')}</div></div><div class="form-group"><label>姓名</label><input id="charName" value="${escapeHTML(c.name)}" oninput="markDirty()"></div><div class="form-group"><label>头像</label><input type="file" id="charAvatarInput" accept="image/*" onchange="handleCharAvatar()"><div id="avatarPreview">${c.avatar?`<img src="${c.avatar}" style="width:60px;">`:''}</div></div><div class="form-group"><label>标签（逗号分隔）</label><input id="charTags" value="${(c.tags||[]).join(',')}" oninput="markDirty()"></div><div class="detail-block"><div class="block-label">人物信息</div><div id="sectionEditorRoot"></div><button class="btn small" onclick="addRootSection('sectionEditorRoot')">+ 添加板块</button></div><div class="detail-block"><div class="block-label">服设管理</div><div id="costumeList">${c.costumes.map(cos=>`<div class="costume-entry"><div class="costume-thumb" onclick="viewImage('${cos.image}')">${cos.image?`<img src="${cos.image}">`:'📷'}</div><div><input value="${escapeHTML(cos.name)}" oninput="updateCostume('${charId}','${cos.id}','name',this.value)"><br><input value="${escapeHTML(cos.usage)}" oninput="updateCostume('${charId}','${cos.id}','usage',this.value)"></div><button class="btn small danger" onclick="removeCostume('${charId}','${cos.id}')">删除</button></div>`).join('')}</div><button class="btn small" onclick="addCostume('${charId}')">+ 添加服设</button></div><div class="detail-block"><div class="block-label">人物关系管理</div><div id="relationList">${rels.map(r=>{const tid=r.from===charId?r.to:r.from;const t=appData.characters.find(ch=>ch.id===tid);return`<div class="relation-entry"><span>${escapeHTML(t?.name||'未知')} (${escapeHTML(r.type)}) ${r.from===charId?'→':'←'}</span><button class="btn small danger" onclick="deleteRelation('${r.id}')">删除</button></div>`;}).join('')||'<div class="block-content empty">暂无关系</div>'}</div>${oo.length?`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><select id="relationTarget" style="flex:1;">${oo}</select><input id="relationType" placeholder="关系类型" style="width:120px;"><button class="btn small" onclick="addRelationFromSelect('${charId}')">+ 添加关系</button></div>`:'<div class="block-content empty">没有其他人物可供添加关系</div>'}</div><button class="btn accent" onclick="saveCharacterEdit('${charId}')">💾 保存</button><button class="btn small" onclick="saveAsTemplate('character')">保存为模板</button>`; }
+window.markDirty=()=>dirtyFlag=true;
+window.handleCharAvatar=function(){const f=document.getElementById('charAvatarInput').files[0];if(!f)return;const r=new FileReader();r.onload=e=>{document.getElementById('avatarPreview').innerHTML=`<img src="${e.target.result}" style="width:60px;">`;dirtyFlag=true;};r.readAsDataURL(f);};
+window.addRelationFromSelect=(charId)=>{const s=document.getElementById('relationTarget');const t=document.getElementById('relationType');if(!s||!t)return;const tid=s.value;const type=t.value.trim();if(!tid||!type)return showToast('请选择目标角色并填写关系类型');const d=confirm('关系方向：确定=当前→目标，取消=目标→当前');const nr={id:generateId(),from:d?charId:tid,to:d?tid:charId,type};appData.relations.push(nr);saveData();renderContent();showToast('关系已添加');};
+window.deleteRelation=(rid)=>{showConfirm('删除','确定删除这条关系？',()=>{appData.relations=appData.relations.filter(r=>r.id!==rid);saveData();renderContent();});};
+window.saveCharacterEdit=function(charId){const c=appData.characters.find(c=>c.id===charId);c.name=document.getElementById('charName')?.value||'';const ai=document.getElementById('avatarPreview')?.querySelector('img');if(ai)c.avatar=ai.src;c.tags=document.getElementById('charTags')?.value.split(',').map(t=>t.trim()).filter(Boolean)||[];c.sections=collectSectionTree(document.getElementById('sectionEditorRoot'));if(!c.history)c.history=[];c.history.push({time:new Date().toISOString(),sections:JSON.parse(JSON.stringify(c.sections)),name:c.name});saveData();dirtyFlag=false;switchView('characterDetail',{charId});};
+
+let sectionCounter=0;
+function createSectionNode(title='',content='',images=[],videoUrl='',audioUrl='',children=[]){const w=document.createElement('div');w.className='section-node';w.setAttribute('draggable','true');w.style.marginLeft='24px';w.style.borderLeft='2px solid var(--border-light)';w.style.paddingLeft='12px';w.style.marginBottom='12px';w.innerHTML=`<div style="display:flex;align-items:center;gap:4px;"><span style="cursor:grab;">⠿</span><input placeholder="板块标题" class="sec-title" value="${escapeHTML(title)}" oninput="markDirty()" style="flex:1;"></div><div><textarea placeholder="内容" class="sec-content" oninput="markDirty()">${escapeHTML(content)}</textarea></div><div class="sec-images" style="margin-top:4px;">${images.map(i=>`<img src="${i}" style="max-width:100px;margin-right:4px;">`).join('')}</div><div><input placeholder="视频URL (可选)" class="sec-video" value="${videoUrl||''}" oninput="markDirty()"></div><div><input placeholder="音频URL (可选)" class="sec-audio" value="${audioUrl||''}" oninput="markDirty()"></div><div style="margin-top:4px;display:flex;gap:4px;"><button class="btn small sec-image-upload">上传图片</button> <button class="btn small danger sec-remove">删除</button> <button class="btn small sec-add-child">+ 子板块</button></div><div class="sec-children" style="margin-left:16px;"></div>`;w.querySelector('.sec-image-upload').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=ev=>{const img=document.createElement('img');img.src=ev.target.result;img.style.maxWidth='100px';img.style.marginRight='4px';w.querySelector('.sec-images').appendChild(img);markDirty();};r.readAsDataURL(f);});};i.click();};w.querySelector('.sec-remove').onclick=()=>{w.remove();markDirty();};w.querySelector('.sec-add-child').onclick=()=>{w.querySelector('.sec-children').appendChild(createSectionNode());markDirty();};const cc=w.querySelector('.sec-children');children.forEach(ch=>cc.appendChild(createSectionNode(ch.title,ch.content,ch.images,ch.videoUrl,ch.audioUrl,ch.children)));w.addEventListener('dragstart',handleDragStart);w.addEventListener('dragover',handleDragOver);w.addEventListener('drop',handleDrop);w.addEventListener('dragleave',handleDragLeave);w.addEventListener('dragend',handleDragEnd);return w;}
+let dragSrcNode=null;
+function handleDragStart(e){dragSrcNode=this;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','');this.style.opacity='0.4';}
+function handleDragOver(e){if(e.preventDefault)e.preventDefault();e.dataTransfer.dropEffect='move';const t=e.currentTarget;if(t===dragSrcNode)return;const r=t.getBoundingClientRect(),my=e.clientY;t.classList.remove('drag-over-before','drag-over-after','drag-over');if(my<r.top+r.height*0.25)t.classList.add('drag-over-before');else if(my>r.bottom-r.height*0.25)t.classList.add('drag-over-after');else t.classList.add('drag-over');}
+function handleDrop(e){if(e.stopPropagation)e.stopPropagation();e.preventDefault();const t=e.currentTarget;if(t===dragSrcNode)return;const r=t.getBoundingClientRect(),my=e.clientY;if(my<r.top+r.height*0.25)t.parentNode.insertBefore(dragSrcNode,t);else if(my>r.bottom-r.height*0.25)t.parentNode.insertBefore(dragSrcNode,t.nextSibling);else{const cc=t.querySelector('.sec-children');if(cc)cc.appendChild(dragSrcNode);}markDirty();}
+function handleDragLeave(e){e.currentTarget.classList.remove('drag-over-before','drag-over-after','drag-over');}
+function handleDragEnd(e){this.style.opacity='1';document.querySelectorAll('.section-node').forEach(n=>n.classList.remove('drag-over-before','drag-over-after','drag-over'));dragSrcNode=null;}
+function collectSectionTree(c){const n=[];c.childNodes.forEach(ch=>{if(ch.classList?.contains('section-node')){const t=ch.querySelector('.sec-title')?.value||'';const ct=ch.querySelector('.sec-content')?.value||'';const im=[...ch.querySelectorAll('.sec-images img')].map(i=>i.src);const vu=ch.querySelector('.sec-video')?.value||'';const au=ch.querySelector('.sec-audio')?.value||'';const cl=collectSectionTree(ch.querySelector('.sec-children'));n.push({id:generateId(),title:t,content:ct,images:im,videoUrl:vu,audioUrl:au,children:cl});}});return n;}
+window.addRootSection=(id)=>document.getElementById(id).appendChild(createSectionNode());
+function populateSectionEditor(sections,id){const r=document.getElementById(id);if(r){r.innerHTML='';sections.forEach(s=>r.appendChild(createSectionNode(s.title,s.content,s.images,s.videoUrl,s.audioUrl,s.children)));}}
+
+window.addCostume=(charId)=>{const ci=generateId();const n=prompt('服设名称');if(!n)return;const u=prompt('用途');const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=ev=>{const c=appData.characters.find(c=>c.id===charId);c.costumes.push({id:ci,name:n,usage:u,image:ev.target.result});saveData();renderContent();};r.readAsDataURL(f);}else{const c=appData.characters.find(c=>c.id===charId);c.costumes.push({id:ci,name:n,usage:u,image:''});saveData();renderContent();}};i.click();};
+window.removeCostume=(charId,cosId)=>{const c=appData.characters.find(c=>c.id===charId);if(c){c.costumes=c.costumes.filter(co=>co.id!==cosId);saveData();renderContent();}};
+window.updateCostume=(charId,cosId,field,value)=>{const c=appData.characters.find(c=>c.id===charId);if(c){const co=c.costumes.find(co=>co.id===cosId);if(co)co[field]=value;dirtyFlag=true;}};
+
+// 世界观
+function renderWorldList(){return`<div class="detail-header"><div class="breadcrumb">世界观档案</div><div class="detail-title">条目总览</div></div><button class="btn accent" onclick="addWorldEntry()">+ 新建条目</button><button class="btn small" onclick="batchDelete('worldEntries')">批量删除</button><ul class="archive-list">${appData.worldEntries.map(w=>`<li><input type="checkbox" onchange="toggleSelect('${w.id}',this.checked)"> <span onclick="switchView('worldDetail',{worldId:'${w.id}'})">${w.type==='country'?'🏛':'📌'} ${escapeHTML(w.name)} <small>${escapeHTML(w.type)}</small></span></li>`).join('')||'<li class="empty-hint">暂无</li>'}</ul>`;}
+window.addWorldEntry=()=>{const w={id:generateId(),name:'',type:appData.worldTypeOptions[0]||'other',description:'',sections:[],history:[],children:[]};appData.worldEntries.push(w);saveData();switchView('worldEdit',{worldId:w.id});};
+function renderWorldDetail(worldId){const w=findWorldEntryById(worldId);if(!w)return'<p>档案不存在</p>';return`<div class="detail-header"><div class="breadcrumb"><span onclick="switchView('world')">世界观</span> / ${escapeHTML(w.name)}</div><div class="detail-title">${escapeHTML(w.name)}</div></div><div class="detail-block"><div class="block-label">类型</div><div class="block-content">${w.type}</div></div><div class="detail-block"><div class="block-label">简介</div><div class="block-content${w.description?'':' empty'}">${w.description||'（无）'}</div></div>${renderSections(w.sections)}<div class="detail-block"><div class="block-label">子条目</div>${renderWorldTree(w.children)}<button class="btn small" onclick="addChildWorld('${worldId}')">+ 子条目</button></div><button class="btn accent" onclick="switchView('worldEdit',{worldId:'${worldId}'})">编辑</button> <button class="btn danger" onclick="deleteWorld('${worldId}')">删除</button><button class="btn small" onclick="showHistory('worldEntries','${worldId}')">版本历史</button>`;}
+function renderWorldTree(children){if(!children?.length)return'<div class="block-content empty">无</div>';return children.map(c=>`<div style="margin-left:24px;border-left:1px dashed var(--border-light);padding-left:12px;"><div class="collapsible-header" onclick="toggleTree(this)"><span class="tree-toggle">▼</span> <span onclick="event.stopPropagation();switchView('worldDetail',{worldId:'${c.id}'})" style="cursor:pointer;text-decoration:underline;">${escapeHTML(c.name)}</span></div><div class="tree-content">${escapeHTML(c.description?.slice(0,100)||'')}</div>${renderWorldTree(c.children)}</div>`).join('');}
+window.addChildWorld=(pid)=>{const c={id:generateId(),name:'子条目',type:'other',description:'',sections:[],children:[]};const p=findWorldEntryById(pid);if(p){p.children.push(c);saveData();renderContent();}};
+window.deleteWorld=(id)=>{showConfirm('删除','确定删除此条目？',()=>{const i=appData.worldEntries.findIndex(w=>w.id===id);if(i>-1){const[r]=appData.worldEntries.splice(i,1);appData.trash.push({collection:'worldEntries',data:r,type:'世界观'});saveData();switchView('world');}});};
+
+function renderWorldEdit(worldId){const w=findWorldEntryById(worldId);if(!w)return'';const to=appData.worldTypeOptions.map(t=>`<option value="${t}" ${w.type===t?'selected':''}>${t}</option>`).join('');return`<div class="detail-header"><div class="breadcrumb">编辑世界观</div><div class="detail-title">${escapeHTML(w.name||'新建')}</div></div><div class="form-group"><label>名称</label><input id="wname" value="${escapeHTML(w.name)}" oninput="markDirty()"></div><div class="form-group"><label>类型</label><div style="display:flex;gap:8px;"><select id="wtype" style="flex:1;">${to}</select><button class="btn small" onclick="openTypeManager()">⚙ 管理类型</button></div></div><div class="form-group"><label>简介</label><textarea id="wdesc" oninput="markDirty()">${escapeHTML(w.description)}</textarea></div><div class="detail-block"><div class="block-label">详情（支持拖拽排序，无限嵌套）</div><div id="worldSectionEditorRoot"></div><button class="btn small" onclick="addRootSection('worldSectionEditorRoot')">+ 添加板块</button></div><div class="detail-block"><div class="block-label">子条目（可拖拽调整层级）</div><div id="worldChildrenEditor"></div><button class="btn small" onclick="addChildWorld('${worldId}')">+ 添加子条目</button></div><button class="btn accent" onclick="saveWorldEdit('${worldId}')">保存</button>`;}
+window.saveWorldEdit=function(worldId){const w=findWorldEntryById(worldId);if(!w)return;w.name=document.getElementById('wname')?.value;w.type=document.getElementById('wtype')?.value;w.description=document.getElementById('wdesc')?.value;w.sections=collectSectionTree(document.getElementById('worldSectionEditorRoot'));if(!w.history)w.history=[];w.history.push({time:new Date().toISOString(),sections:JSON.parse(JSON.stringify(w.sections)),name:w.name});saveData();dirtyFlag=false;switchView('worldDetail',{worldId});};
+window.openTypeManager=function(){let l='';appData.worldTypeOptions.forEach((t,i)=>{l+=`<div style="display:flex;align-items:center;margin-bottom:6px;"><input type="text" value="${escapeHTML(t)}" id="type_${i}" style="flex:1;margin-right:8px;"><button class="btn small danger" onclick="deleteTypeOption(${i})">✕</button></div>`;});const h=`<h3>管理世界观类型</h3><div style="max-height:300px;overflow-y:auto;">${l}</div><button class="btn small" onclick="addTypeOption()">+ 添加类型</button><div class="modal-actions" style="margin-top:20px;"><button class="btn" id="modalCancel">取消</button><button class="btn accent" id="modalSave">保存类型</button></div>`;const o=showCustomModal(h);o.querySelector('#modalCancel').onclick=()=>o.remove();o.querySelector('#modalSave').onclick=()=>{const nt=[];document.querySelectorAll('[id^="type_"]').forEach(i=>{const v=i.value.trim();if(v)nt.push(v);});if(nt.length===0)return showToast('至少保留一个类型');appData.worldTypeOptions=nt;saveData();o.remove();if(currentView==='worldEdit')renderContent();showToast('类型已更新');};window.addTypeOption=function(){const c=document.querySelector('.modal-dialog div');const ni=document.querySelectorAll('[id^="type_"]').length;const d=document.createElement('div');d.style.display='flex';d.style.alignItems='center';d.style.marginBottom='6px';d.innerHTML=`<input type="text" id="type_${ni}" value="" style="flex:1;margin-right:8px;" placeholder="新类型"><button class="btn small danger" onclick="this.parentElement.remove()">✕</button>`;c.appendChild(d);};window.deleteTypeOption=function(i){document.getElementById(`type_${i}`)?.parentElement.remove();};};
+
+// 可编辑子条目树渲染及拖拽
+function renderEditableWorldTreeToDOM(children, parentId) {
+    const container = document.getElementById('worldChildrenEditor');
+    if(!container) return;
+    container.innerHTML = children?.length ? children.map(child => `
+        <div class="world-child-node" draggable="true" data-child-id="${child.id}" data-parent-id="${parentId}" style="margin-left:20px; border-left:1px solid var(--border-light); padding-left:12px; margin-bottom:12px;">
+            <div class="collapsible-header" style="display:flex; align-items:center; gap:4px;">
+                <span class="tree-toggle" onclick="toggleTree(this)">▼</span>
+                <input value="${escapeHTML(child.name)}" oninput="updateChildName('${parentId}','${child.id}',this.value)" style="flex:1; margin-right:8px;">
+                <select onchange="updateChildType('${parentId}','${child.id}',this.value)">
+                    ${appData.worldTypeOptions.map(t=>`<option value="${t}" ${child.type===t?'selected':''}>${t}</option>`).join('')}
+                </select>
+                <button class="btn small danger" onclick="deleteChildWorld('${parentId}','${child.id}')">✕</button>
+                <button class="btn small" onclick="addChildWorld('${child.id}')">+ 子</button>
+            </div>
+            <div class="tree-content">
+                <textarea placeholder="简介" oninput="updateChildDesc('${parentId}','${child.id}',this.value)">${escapeHTML(child.description||'')}</textarea>
+                <div class="child-children-container" data-parent-id="${child.id}">
+                    ${child.children?.length ? child.children.map(gc => `
+                        <div class="world-child-node" draggable="true" data-child-id="${gc.id}" data-parent-id="${child.id}" style="margin-left:20px; border-left:1px solid var(--border-light); padding-left:12px; margin-bottom:12px;">
+                            <div class="collapsible-header" style="display:flex; align-items:center; gap:4px;">
+                                <span class="tree-toggle" onclick="toggleTree(this)">▼</span>
+                                <input value="${escapeHTML(gc.name)}" oninput="updateChildName('${child.id}','${gc.id}',this.value)" style="flex:1; margin-right:8px;">
+                                <select onchange="updateChildType('${child.id}','${gc.id}',this.value)">
+                                    ${appData.worldTypeOptions.map(t=>`<option value="${t}" ${gc.type===t?'selected':''}>${t}</option>`).join('')}
+                                </select>
+                                <button class="btn small danger" onclick="deleteChildWorld('${child.id}','${gc.id}')">✕</button>
+                                <button class="btn small" onclick="addChildWorld('${gc.id}')">+ 子</button>
+                            </div>
+                            <div class="tree-content">
+                                <textarea placeholder="简介" oninput="updateChildDesc('${child.id}','${gc.id}',this.value)">${escapeHTML(gc.description||'')}</textarea>
+                            </div>
+                        </div>
+                    `).join('') : ''}
+                </div>
+            </div>
+        </div>
+    `).join('') : '<div class="block-content empty">暂无子条目</div>';
+
+    bindWorldTreeDrag();
+}
+
+function bindWorldTreeDrag() {
+    document.querySelectorAll('.world-child-node').forEach(node => {
+        node.addEventListener('dragstart', worldDragStart);
+        node.addEventListener('dragover', worldDragOver);
+        node.addEventListener('drop', worldDrop);
+        node.addEventListener('dragleave', worldDragLeave);
+        node.addEventListener('dragend', worldDragEnd);
+    });
+}
+
+let worldDragNode = null;
+function worldDragStart(e) {
+    worldDragNode = this;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', '');
+    this.style.opacity = '0.4';
+}
+function worldDragOver(e) {
+    if(e.preventDefault) e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const target = e.currentTarget;
+    if(target === worldDragNode) return;
+    const rect = target.getBoundingClientRect();
+    const mouseY = e.clientY;
+    target.classList.remove('drag-over-before','drag-over-after','drag-over');
+    if(mouseY < rect.top + rect.height*0.25) target.classList.add('drag-over-before');
+    else if(mouseY > rect.bottom - rect.height*0.25) target.classList.add('drag-over-after');
+    else target.classList.add('drag-over');
+}
+function worldDrop(e) {
+    if(e.stopPropagation) e.stopPropagation();
+    e.preventDefault();
+    const target = e.currentTarget;
+    if(target === worldDragNode) return;
+    const rect = target.getBoundingClientRect();
+    const mouseY = e.clientY;
+    const draggedParentId = worldDragNode.dataset.parentId;
+    const draggedChildId = worldDragNode.dataset.childId;
+    const targetParentId = target.dataset.parentId;
+    const targetChildId = target.dataset.childId;
+
+    // 从原父节点移除
+    const draggedParent = findWorldEntryById(draggedParentId);
+    if(!draggedParent) return;
+    const draggedItem = draggedParent.children.find(c => c.id === draggedChildId);
+    if(!draggedItem) return;
+    draggedParent.children = draggedParent.children.filter(c => c.id !== draggedChildId);
+
+    if(mouseY < rect.top + rect.height*0.25) {
+        // 插入到目标之前 (同级)
+        const targetParent = findWorldEntryById(targetParentId);
+        if(targetParent) {
+            const index = targetParent.children.findIndex(c => c.id === targetChildId);
+            if(index !== -1) targetParent.children.splice(index, 0, draggedItem);
+        }
+    } else if(mouseY > rect.bottom - rect.height*0.25) {
+        // 插入到目标之后 (同级)
+        const targetParent = findWorldEntryById(targetParentId);
+        if(targetParent) {
+            const index = targetParent.children.findIndex(c => c.id === targetChildId);
+            if(index !== -1) targetParent.children.splice(index+1, 0, draggedItem);
+        }
+    } else {
+        // 插入到目标内部 (作为目标的最后一个子节点)
+        const targetItem = findWorldEntryById(targetChildId);
+        if(targetItem) {
+            targetItem.children.push(draggedItem);
+        }
+    }
+    saveData();
+    renderContent(); // 重新渲染整个编辑页面以反映新结构
+}
+function worldDragLeave(e) {
+    e.currentTarget.classList.remove('drag-over-before','drag-over-after','drag-over');
+}
+function worldDragEnd(e) {
+    this.style.opacity = '1';
+    document.querySelectorAll('.world-child-node').forEach(n => n.classList.remove('drag-over-before','drag-over-after','drag-over'));
+    worldDragNode = null;
+}
+
+// 子条目更新函数
+window.updateChildName = (pid, cid, val) => { const p = findWorldEntryById(pid); if(p) { const c = p.children.find(c => c.id === cid); if(c) c.name = val; markDirty(); } };
+window.updateChildType = (pid, cid, val) => { const p = findWorldEntryById(pid); if(p) { const c = p.children.find(c => c.id === cid); if(c) c.type = val; markDirty(); } };
+window.updateChildDesc = (pid, cid, val) => { const p = findWorldEntryById(pid); if(p) { const c = p.children.find(c => c.id === cid); if(c) c.description = val; markDirty(); } };
+window.deleteChildWorld = (pid, cid) => { showConfirm('删除','确定删除此子条目？', () => { const p = findWorldEntryById(pid); if(p) { p.children = p.children.filter(c => c.id !== cid); saveData(); renderContent(); } }); };
+
+// ---------- 文献模块 ----------
+function renderDocList() {
+    return `<div class="detail-header"><div class="breadcrumb">作品文献</div><div class="detail-title">文献库</div></div>
+    <button class="btn accent" onclick="addDocument()">+ 新建文献</button>
+    <button class="btn small" onclick="batchDelete('documents')">批量删除</button>
+    <ul class="archive-list">${appData.documents.map(d=>`<li><input type="checkbox" onchange="toggleSelect('${d.id}',this.checked)"> <span onclick="switchView('documentDetail',{docId:'${d.id}'})">${d.type==='image'?'🖼':'📄'} ${escapeHTML(d.title)}</span> <span>${(d.tags||[]).map(tid=>{const c=appData.characters.find(c=>c.id===tid);return c?`<span class="tag" onclick="event.stopPropagation();switchView('characterDetail',{charId:'${c.id}'})">${escapeHTML(c.name)}</span>`:'';}).join('')}</span></li>`).join('')||'<li class="empty-hint">暂无文献</li>'}</ul>`;
+}
+window.addDocument=()=>{const d={id:generateId(),title:'',description:'',type:'text',content:'',imageData:'',tags:[],history:[]};appData.documents.push(d);saveData();switchView('documentEdit',{docId:d.id});};
+function renderDocDetail(docId){const d=appData.documents.find(d=>d.id===docId);if(!d)return'';return`<div class="detail-header"><div class="breadcrumb"><span onclick="switchView('documents')">文献</span> / ${escapeHTML(d.title)}</div><div class="detail-title">${escapeHTML(d.title)}</div></div><div class="detail-block"><div class="block-label">描述</div><div class="block-content">${d.description||'（无）'}</div></div>${d.type==='image'?`<div><img src="${d.imageData}" style="max-width:100%;"></div>`:`<div class="block-content">${escapeHTML(d.content)}</div>`}<div class="detail-block"><div class="block-label">关联角色</div>${(d.tags||[]).map(tid=>{const c=appData.characters.find(c=>c.id===tid);return c?`<span class="tag" onclick="switchView('characterDetail',{charId:'${c.id}'})">${escapeHTML(c.name)}</span>`:'';}).join('')||'<span class="block-content empty">无</span>'}</div><button class="btn accent" onclick="switchView('documentEdit',{docId:'${docId}'})">编辑</button> <button class="btn danger" onclick="deleteDoc('${docId}')">删除</button><button class="btn small" onclick="showHistory('documents','${docId}')">版本历史</button>`;}
+function renderDocEdit(docId){const d=appData.documents.find(d=>d.id===docId);if(!d)return'';const co=appData.characters.map(c=>`<option value="${c.id}" ${(d.tags||[]).includes(c.id)?'selected':''}>${escapeHTML(c.name)}</option>`).join('');return`<div class="detail-header"><div class="breadcrumb">编辑文献</div><div class="detail-title">${escapeHTML(d.title||'新建')}</div></div><div class="form-group"><label>标题</label><input id="docTitle" value="${escapeHTML(d.title)}" oninput="markDirty()"></div><div class="form-group"><label>描述</label><textarea id="docDesc" oninput="markDirty()">${escapeHTML(d.description)}</textarea></div><div class="form-group"><label>类型</label><select id="docType" onchange="toggleDocTypeUI()"><option value="text" ${d.type==='text'?'selected':''}>文本</option><option value="image" ${d.type==='image'?'selected':''}>图片</option></select></div><div id="docTextArea" style="display:${d.type==='text'?'block':'none'}"><textarea id="docContent" oninput="markDirty()">${escapeHTML(d.content)}</textarea></div><div id="docImageArea" style="display:${d.type==='image'?'block':'none'}"><input type="file" id="docImageInput" accept="image/*" onchange="previewDocImage()"><div id="docImagePreview">${d.imageData?`<img src="${d.imageData}" style="max-width:200px;">`:''}</div></div><div class="form-group"><label>关联角色（多选）</label><select id="docTags" multiple style="height:120px;">${co}</select></div><button class="btn accent" onclick="saveDocEdit('${docId}')">保存</button>`;}
+window.toggleDocTypeUI=()=>{const t=document.getElementById('docType').value;document.getElementById('docTextArea').style.display=t==='text'?'block':'none';document.getElementById('docImageArea').style.display=t==='image'?'block':'none';markDirty();};
+window.previewDocImage=()=>{const f=document.getElementById('docImageInput').files[0];if(f){const r=new FileReader();r.onload=e=>document.getElementById('docImagePreview').innerHTML=`<img src="${e.target.result}" style="max-width:200px;">`;r.readAsDataURL(f);}markDirty();};
+window.saveDocEdit=function(docId){const d=appData.documents.find(d=>d.id===docId);d.title=document.getElementById('docTitle')?.value;d.description=document.getElementById('docDesc')?.value;d.type=document.getElementById('docType')?.value;if(d.type==='text')d.content=document.getElementById('docContent')?.value;else{const i=document.getElementById('docImagePreview')?.querySelector('img');if(i)d.imageData=i.src;}d.tags=[...document.getElementById('docTags')?.selectedOptions||[]].map(o=>o.value);if(!d.history)d.history=[];d.history.push({time:new Date().toISOString(),content:d.content,title:d.title});saveData();dirtyFlag=false;switchView('documentDetail',{docId});};
+window.deleteDoc=(id)=>{showConfirm('删除','确定删除文献？',()=>{const i=appData.documents.findIndex(d=>d.id===id);if(i>-1){const[r]=appData.documents.splice(i,1);appData.trash.push({collection:'documents',data:r,type:'文献'});saveData();switchView('documents');}});};
+
+// 自定义档案柜（补全）
+function renderCustomSection(sid){const s=appData.customSections.find(s=>s.id===sid);if(!s)return'<p>档案柜不存在</p>';return`<div class="detail-header"><div class="breadcrumb">自定义档案柜</div><div class="detail-title">${escapeHTML(s.name)}</div></div><button class="btn accent" onclick="addCustomEntry('${sid}')">+ 新建根条目</button><div style="margin-top:20px;">${renderCustomEntryTree(s.entries,sid)}</div>`;}
+window.addCustomSection=()=>{const n=prompt('档案柜名称');if(!n)return;const s={id:generateId(),name:n,entries:[]};appData.customSections.push(s);saveData();renderSidebar();switchView('customSection',{sectionId:s.id});};
+window.addCustomEntry=(sid,pid=null)=>{const e={id:generateId(),title:'新条目',content:'',children:[]};if(pid){const p=findEntryInSection(sid,pid);if(p)p.children.push(e);}else{const s=appData.customSections.find(s=>s.id===sid);if(s)s.entries.push(e);}saveData();renderSidebar();switchView('customEntryEdit',{sectionId:sid,entryId:e.id});showToast('已创建新条目');};
+function findEntryInSection(sid,eid){const s=appData.customSections.find(s=>s.id===sid);if(!s)return null;const search=(l)=>{for(const e of l){if(e.id===eid)return e;if(e.children){const f=search(e.children);if(f)return f;}}return null;};return search(s.entries);}
+function renderCustomEntryTree(entries,sid){if(!entries?.length)return'<div class="block-content empty">暂无条目</div>';return entries.map(e=>`<div style="margin-left:24px;border-left:2px solid var(--border-light);padding-left:12px;margin-bottom:8px;"><div class="collapsible-header" onclick="toggleTree(this)"><span class="tree-toggle">▼</span> <strong style="cursor:pointer;" onclick="event.stopPropagation();switchView('customEntryDetail',{sectionId:'${sid}',entryId:'${e.id}'})">${escapeHTML(e.title)}</strong></div><div class="tree-content">${escapeHTML(e.content?.slice(0,100)||'')}</div>${renderCustomEntryTree(e.children,sid)}<button class="btn small" style="margin-top:4px;" onclick="addCustomEntry('${sid}','${e.id}')">+ 子条目</button></div>`).join('');}
+function renderCustomEntryDetail(sid,eid){const e=findEntryInSection(sid,eid);if(!e)return'<p>条目不存在</p>';return`<div class="detail-header"><div class="breadcrumb"><span onclick="switchView('customSection',{sectionId:'${sid}'})">返回档案柜</span> / ${escapeHTML(e.title)}</div><div class="detail-title">${escapeHTML(e.title)}</div></div><div class="detail-block"><div class="block-content${e.content?'':' empty'}">${escapeHTML(e.content)||'（无内容）'}</div></div><div class="detail-block"><div class="block-label">子条目</div>${renderCustomEntryTree(e.children,sid)}</div><div style="margin-top:16px;"><button class="btn accent" onclick="switchView('customEntryEdit',{sectionId:'${sid}',entryId:'${eid}'})">编辑</button> <button class="btn danger" onclick="deleteCustomEntry('${sid}','${eid}')">删除</button></div>`;}
+function renderCustomEntryEdit(sid,eid){const e=findEntryInSection(sid,eid);if(!e)return'<p>条目不存在</p>';return`<div class="detail-header"><div class="breadcrumb">编辑条目</div><div class="detail-title">${escapeHTML(e.title||'新建')}</div></div><div class="form-group"><label>标题</label><input id="ceTitle" value="${escapeHTML(e.title)}" oninput="markDirty()"></div><div class="form-group"><label>内容</label><textarea id="ceContent" oninput="markDirty()">${escapeHTML(e.content)}</textarea></div><button class="btn accent" onclick="saveCustomEntryEdit('${sid}','${eid}')">💾 保存</button>`;}
+window.saveCustomEntryEdit=(sid,eid)=>{const e=findEntryInSection(sid,eid);if(!e)return;e.title=document.getElementById('ceTitle')?.value||'';e.content=document.getElementById('ceContent')?.value||'';saveData();dirtyFlag=false;renderSidebar();switchView('customEntryDetail',{sectionId:sid,entryId:eid});showToast('条目已保存');};
+window.deleteCustomEntry=(sid,eid)=>{showConfirm('删除','确定删除此条目及其子条目？',()=>{const s=appData.customSections.find(s=>s.id===sid);if(s){const rf=(l)=>{for(let i=0;i<l.length;i++){if(l[i].id===eid){l.splice(i,1);return true;}if(l[i].children&&rf(l[i].children))return true;}return false;};rf(s.entries);saveData();renderSidebar();switchView('customSection',{sectionId:sid});showToast('条目已删除');}});};
+
+// 批量操作
+window.toggleSelect=(id,checked)=>{if(checked)selectedItems.add(id);else selectedItems.delete(id);};
+window.batchDelete=(collection)=>{const ids=[...selectedItems];if(!ids.length)return showToast('未选择条目');showConfirm('批量删除',`确定删除${ids.length}个条目？`,()=>{ids.forEach(id=>{const i=appData[collection].findIndex(item=>item.id===id);if(i>-1){const r=appData[collection].splice(i,1)[0];appData.trash.push({collection,data:r,type:collection.slice(0,-1)});}});selectedItems.clear();saveData();renderContent();});};
+window.batchAddTag=(collection)=>{const ids=[...selectedItems];if(!ids.length)return showToast('未选择条目');const tag=prompt('请输入标签，逗号分隔');if(!tag)return;const tags=tag.split(',').map(t=>t.trim()).filter(Boolean);ids.forEach(id=>{const item=appData[collection].find(i=>i.id===id);if(item){item.tags=[...new Set([...(item.tags||[]),...tags])];}});saveData();renderContent();showToast('标签已添加');};
+
+// 模板
+window.saveAsTemplate=(type)=>{if(type==='character'){const c=appData.characters.find(c=>c.id===currentCharId);if(c){appData.templates.characters.push(JSON.parse(JSON.stringify(c)));saveData();showToast('已保存人物模板');}}};
+window.loadTemplate=(type)=>{const t=appData.templates[type];if(!t.length)return showToast('无模板');const html=t.map((tm,i)=>`<div><input type="radio" name="tmpl" value="${i}"> ${tm.name||'未命名'}</div>`).join('');const o=showCustomModal(`<h3>选择模板</h3>${html}<button class="btn accent" id="applyTemplateBtn">应用</button>`);o.querySelector('#applyTemplateBtn').onclick=()=>{const i=document.querySelector('input[name="tmpl"]:checked')?.value;if(i===undefined)return;const tm=t[i];if(type==='character'){const nc={...tm,id:generateId(),history:[]};appData.characters.push(nc);saveData();switchView('characterEdit',{charId:nc.id});}o.remove();};};
+
+// 版本历史
+window.showHistory=(collection,id)=>{const item=appData[collection].find(i=>i.id===id);if(!item?.history?.length)return showToast('无历史版本');const html=item.history.map((h,i)=>`<div><strong>版本${i+1}</strong> - ${new Date(h.time).toLocaleString()} <button class="btn small" onclick="restoreVersion('${collection}','${id}',${i})">恢复</button></div>`).join('');showCustomModal(`<h3>版本历史</h3>${html}`);};
+window.restoreVersion=(collection,id,index)=>{const item=appData[collection].find(i=>i.id===id);if(item?.history[index]){const snap=item.history[index];if(snap.name)item.name=snap.name;if(snap.sections)item.sections=JSON.parse(JSON.stringify(snap.sections));if(snap.content)item.content=snap.content;saveData();renderContent();showToast('版本已恢复');document.querySelector('.modal-overlay')?.remove();}};
+
+// 回收站
+function renderTrash(){return`<div class="detail-header"><div class="breadcrumb">回收站</div><div class="detail-title">已删除条目</div></div><button class="btn danger" onclick="emptyTrash()">清空回收站</button><ul class="archive-list">${appData.trash.map((item,i)=>`<li><span>${item.type}: ${escapeHTML(item.data.name||item.data.title||'无标题')}</span><button class="btn small" onclick="restoreFromTrash(${i})">恢复</button><button class="btn small danger" onclick="permanentDelete(${i})">永久删除</button></li>`).join('')||'<li class="empty-hint">回收站为空</li>'}</ul>`;}
+window.restoreFromTrash=(i)=>{const item=appData.trash[i];appData[item.collection].push(item.data);appData.trash.splice(i,1);saveData();renderSidebar();switchView('trash');};
+window.permanentDelete=(i)=>{appData.trash.splice(i,1);saveData();renderContent();};
+window.emptyTrash=()=>{showConfirm('清空','永久删除所有？',()=>{appData.trash=[];saveData();renderContent();});};
+
+// 设置
+function renderSettings(){return`<div class="detail-header"><div class="breadcrumb">设置</div><div class="detail-title">馆务设置</div></div><div class="form-group"><label>名称</label><input id="setName" value="${escapeHTML(appData.settings.archiveName)}"></div><div class="form-group"><label>副标题</label><input id="setSub" value="${escapeHTML(appData.settings.archiveSub)}"></div><h4>侧边栏栏目</h4><div class="form-group"><label>首页</label><input id="navHome" value="${escapeHTML(appData.settings.navLabels.home)}"></div><div class="form-group"><label>人物</label><input id="navChars" value="${escapeHTML(appData.settings.navLabels.characters)}"></div><div class="form-group"><label>世界观</label><input id="navWorld" value="${escapeHTML(appData.settings.navLabels.world)}"></div><div class="form-group"><label>文献</label><input id="navDocs" value="${escapeHTML(appData.settings.navLabels.documents)}"></div><div class="form-group"><label>回收站</label><input id="navTrash" value="${escapeHTML(appData.settings.navLabels.trash)}"></div><div class="form-group"><label>启用关系图谱</label><input type="checkbox" id="enableRel" ${appData.settings.enableRelationGraph?'checked':''}></div><button class="btn accent" id="saveSettingsBtn">💾 保存设置</button>`;}
+window.saveSettings=function(){appData.settings.archiveName=document.getElementById('setName')?.value.trim()||appData.settings.archiveName;appData.settings.archiveSub=document.getElementById('setSub')?.value.trim()||appData.settings.archiveSub;appData.settings.navLabels.home=document.getElementById('navHome')?.value.trim()||appData.settings.navLabels.home;appData.settings.navLabels.characters=document.getElementById('navChars')?.value.trim()||appData.settings.navLabels.characters;appData.settings.navLabels.world=document.getElementById('navWorld')?.value.trim()||appData.settings.navLabels.world;appData.settings.navLabels.documents=document.getElementById('navDocs')?.value.trim()||appData.settings.navLabels.documents;appData.settings.navLabels.trash=document.getElementById('navTrash')?.value.trim()||appData.settings.navLabels.trash;appData.settings.enableRelationGraph=document.getElementById('enableRel')?.checked||false;saveData();updateHeader();renderSidebar();showToast('已保存');dirtyFlag=false;};
+const origRenderContent = renderContent;
+renderContent = function() {
+    origRenderContent();
+    if(currentView==='settings') {
+        setTimeout(()=>{ const btn = document.getElementById('saveSettingsBtn'); if(btn) btn.onclick = saveSettings; }, 50);
+    }
+};
+function updateHeader(){document.querySelector('.archive-name').textContent=appData.settings.archiveName;document.querySelector('.archive-sub').textContent=appData.settings.archiveSub;}
+
+// 导出导入
+window.exportData=function(){let o=`<h3>选择导出内容</h3>`;o+=`<div><input type="checkbox" id="exp_characters" checked> 人物档案 (${appData.characters.length})`;if(appData.characters.length)o+=`<div style="margin-left:20px;">${appData.characters.map(c=>`<div><input type="checkbox" checked id="exp_char_${c.id}"> ${escapeHTML(c.name||'未命名')}</div>`).join('')}</div>`;o+=`</div>`;o+=`<div><input type="checkbox" id="exp_relations" checked> 关系记录</div>`;o+=`<div><input type="checkbox" id="exp_world" checked> 世界观</div>`;o+=`<div><input type="checkbox" id="exp_documents" checked> 文献</div>`;o+=`<div><input type="checkbox" id="exp_settings" checked> 设置与模板</div>`;appData.customSections.forEach(s=>{o+=`<div><input type="checkbox" id="exp_custom_${s.id}" checked> 自定义：${escapeHTML(s.name)}</div>`;});const ov=showCustomModal(`${o}<div class="modal-actions"><button class="btn" id="modalCancel">取消</button><button class="btn accent" id="modalExportBtn">导出为HTML</button></div>`);ov.querySelector('#modalCancel').onclick=()=>ov.remove();ov.querySelector('#modalExportBtn').onclick=()=>{const ex={};if(document.getElementById('exp_characters')?.checked){const s=appData.characters.filter(c=>document.getElementById(`exp_char_${c.id}`)?.checked);if(s.length)ex.characters=s;}if(document.getElementById('exp_relations')?.checked)ex.relations=appData.relations;if(document.getElementById('exp_world')?.checked)ex.worldEntries=appData.worldEntries;if(document.getElementById('exp_documents')?.checked)ex.documents=appData.documents;if(document.getElementById('exp_settings')?.checked){ex.settings=appData.settings;ex.templates=appData.templates;ex.worldTypeOptions=appData.worldTypeOptions;}appData.customSections.forEach(s=>{if(document.getElementById(`exp_custom_${s.id}`)?.checked){ex.customSections=ex.customSections||[];ex.customSections.push(s);}});const json=JSON.stringify(ex);const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>OC档案馆存档</title></head><body><script>window.appData=${json};<\/script></body></html>`;const b=new Blob([html],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`oc_archive_${new Date().toISOString().slice(0,10)}.html`;a.click();ov.remove();showToast('导出完成');};};
+window.importData=function(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const c=ev.target.result;let d=null;if(f.name.endsWith('.html')||f.name.endsWith('.htm')){const m1=c.match(/window\.appData\s*=\s*({[\s\S]*?});/);if(m1)try{d=JSON.parse(m1[1]);}catch(e){}if(!d){const m2=c.match(/({[\s\S]*"characters"[\s\S]*})/);if(m2)try{d=JSON.parse(m2[1]);}catch(e){}}if(!d)try{d=JSON.parse(c);}catch(e){}if(d){appData={...appData,...d};saveData();renderSidebar();switchView('home');showToast('HTML导入成功');}else showToast('未找到有效数据');}else{try{d=JSON.parse(c);appData={...appData,...d};saveData();renderSidebar();switchView('home');showToast('JSON导入成功');}catch(e){showToast('JSON格式错误');}}};r.readAsText(f,'UTF-8');e.target.value='';};
+window.viewImage=(src)=>{if(!src)return;const ov=document.createElement('div');ov.style='fixed;inset:0;background:rgba(0,0,0,0.8);z-index:3000;display:flex;align-items:center;justify-content:center;';ov.innerHTML=`<img src="${src}" style="max-width:90vw;max-height:90vh;">`;ov.onclick=()=>ov.remove();document.body.appendChild(ov);};
+
+window.switchView=switchView;
+window.addEventListener('beforeunload',e=>{if(dirtyFlag)e.preventDefault();});
+loadData(); updateHeader(); renderSidebar(); switchView('home');
+})();
+</script>
+</body>
+</html>
